@@ -1,0 +1,11 @@
+collection_name: manual
+persist_directory: D:/chroma_store
+k: 5
+data_path: data/manuals
+md5_hex_store: md5.hex
+allow_knowledge_file_type: ["txt","pdf"]
+
+chunk_size: 500
+chunk_overlap: 50
+separators: ["\n\n","\n",".","!","?","。","！","？"," ",""]
+
