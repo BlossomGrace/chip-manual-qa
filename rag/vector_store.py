@@ -16,6 +16,19 @@ from utils.file_handler import text_loader,listdir_with_allowed_type,get_file_md
 from utils.manual_loader import load_manual
 from model.factory import embed_model
 
+# 型号关键字 → 手册文件名（必须与 Chroma 中 doc_name 完全一致，含空格）
+DOC_FILES = {
+    "STM32F103": ["STM32F103x8B_DS_CH_V10.pdf"],
+    "GD32F450": ["GD32F450xx_Datasheet_Rev2.2.pdf"],
+    "GD32F4xx": ["GD32F4xx_yonghushouce_Rev2.6.pdf"],
+    "STC90C51": ["STC90C51 52RC-RD _GUIDE-CHINESE.pdf"],
+}
+
+def _doc_filter(doc_name:str):
+    """型号关键字 → Chroma where 条件；空串或未知型号返回 None（不过滤）"""
+    files = DOC_FILES.get((doc_name or "").strip())
+    return {"doc_name":{"$in":files}} if files  else None
+
 class VectorStoreService:           #专门管理向量库：初始化 Chroma、加载文档、切分文本、检索。
                                     #把所有和向量库相关的功能打包在一起，方便后面调用。
     def __init__(self):
@@ -35,9 +48,19 @@ class VectorStoreService:           #专门管理向量库：初始化 Chroma、
     def get_retriever(self):
         return self.vector_store.as_retriever(search_kwargs= {"k":chroma_conf["k"]})
 
-    def search_tables(self,query:str, k:int | None = None):
-        """只检索表格块（metadata.type=table）"""
-        return self.vector_store.similarity_search(query,k=k or chroma_conf["k"],filter={"type":"table"})
+    def search_text(self,query:str, doc:str = "",k:int | None = None):
+        """正文检索，可按型号限定手册"""
+        return self.vector_store.similarity_search(query,k=k or chroma_conf["k"],filter=_doc_filter(doc))
+    
+    def search_tables(self,query:str,doc:str = "", k:int | None = None):
+        """只检索表格块（metadata.type=table），可按型号限定手册"""
+        flt = {"type":"table"}
+        extra = _doc_filter(doc)
+        if extra:
+            flt = {"$and":[flt,extra]}
+        return self.vector_store.similarity_search(query,k=k or chroma_conf["k"],filter=flt)
+    
+      
     
     def load_document(self):
 
